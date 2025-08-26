@@ -12,12 +12,29 @@
 #include <iostream>
 using namespace std;
 
+
 enum enMainMenuOption
 {
 	eQuickWithdraw = 1, eNormalWithdraw = 2,
 	eDeposit = 3, eCheckBalance = 4,
 	eChangePinCode = 5, enViewClientDetails = 6,
-	eShowClientHistory = 7, eLogout = 8
+	eShowClientHistory = 7, eColorSettings = 8,
+	eLogout = 9
+};
+
+enum enColorSettingsOption
+{
+	eResetAllToDefault = 0,
+	eLoginHeader = 1, eMainMenuHeader = 2,
+	eMainMenuOptions = 3, eError = 4,
+};
+
+struct stColorSettings
+{
+	Utils::enColor LoginHeader = Utils::enColor::Yellow;
+	Utils::enColor MainMenuHeader = Utils::enColor::Yellow;
+	Utils::enColor MainMenuOptions = Utils::enColor::Gray;
+	Utils::enColor Error = Utils::enColor::Red;
 };
 
 struct stClient
@@ -27,12 +44,14 @@ struct stClient
 	string Name;
 	string Phone;
 	double AccountBalance;
+	string HistoryFileName;
+	string ColorsFileName;
+	stColorSettings ColorSettings;
 };
 
 stClient CurrentClient;
 
 const string ClientsFileName = "Clients.txt";
-string CurrentClientHistroyFileName = "";
 
 void ShowQuickWithdrawScreen();
 void ShowNormalWithdrawScreen();
@@ -68,6 +87,73 @@ stClient ConvertLineToClientRecord(string Line, string Delim = "#//#")
 	return Client;
 }
 
+Utils::enColor ConvertStringToColor(string sColor)
+{
+	if (sColor == "Gray")              return Utils::enColor::Gray;
+	else if (sColor == "Blue")         return Utils::enColor::Blue;
+	else if (sColor == "LightBlue")    return Utils::enColor::LightBlue;
+	else if (sColor == "Green")        return Utils::enColor::Green;
+	else if (sColor == "LightGreen")   return Utils::enColor::LightGreen;
+	else if (sColor == "Aqua")         return Utils::enColor::LightAqua;
+	else if (sColor == "Red")          return Utils::enColor::Red;
+	else if (sColor == "LightRed")     return Utils::enColor::LightRed;
+	else if (sColor == "Purple")       return Utils::enColor::Purple;
+	else if (sColor == "LightPurple")  return Utils::enColor::LightPurple;
+	else if (sColor == "Yellow")       return Utils::enColor::Yellow;
+	else if (sColor == "LightYellow")  return Utils::enColor::LightYellow;
+	else if (sColor == "White")        return Utils::enColor::White;
+	else if (sColor == "BrightWhite")  return Utils::enColor::BrightWhite;
+}
+
+string ConvertColorToString(Utils::enColor Color)
+{
+	switch (Color)
+	{
+	case Utils::enColor::Gray:         return "Gray";
+	case Utils::enColor::Blue:         return "Blue";
+	case Utils::enColor::LightBlue:    return "LightBlue";
+	case Utils::enColor::Green:        return "Green";
+	case Utils::enColor::LightGreen:   return "LightGreen";
+	case Utils::enColor::Aqua:         return "Aqua";
+	case Utils::enColor::LightAqua:    return "LightAqua";
+	case Utils::enColor::Red:          return "Red";
+	case Utils::enColor::LightRed:     return "LightRed";
+	case Utils::enColor::Purple:       return "Purple";
+	case Utils::enColor::LightPurple:  return "LightPurple";
+	case Utils::enColor::Yellow:       return "Yellow";
+	case Utils::enColor::LightYellow:  return "LightYellow";
+	case Utils::enColor::White:        return "White";
+	case Utils::enColor::BrightWhite:  return "BrightWhite";
+	}
+}
+
+stColorSettings ConvertLineToColorSettings(string Line, string Delim = "#//#")
+{
+	vector<string> vColorSettings = String::SplitString(Line, Delim);
+
+	stColorSettings ColorSettings;
+
+	ColorSettings.LoginHeader = ConvertStringToColor(vColorSettings[0]);
+	ColorSettings.MainMenuHeader = ConvertStringToColor(vColorSettings[1]);
+	ColorSettings.MainMenuOptions = ConvertStringToColor(vColorSettings[2]);
+	ColorSettings.Error = ConvertStringToColor(vColorSettings[3]);
+
+
+	return ColorSettings;
+}
+
+string ConvertColorSettingsToLine(stColorSettings ColorSettings, string Delim = "#//#")
+{
+	string Line = "";
+
+	Line += ConvertColorToString(ColorSettings.LoginHeader) + Delim;
+	Line += ConvertColorToString(ColorSettings.MainMenuHeader) + Delim;
+	Line += ConvertColorToString(ColorSettings.MainMenuOptions) + Delim;
+	Line += ConvertColorToString(ColorSettings.Error);
+
+	return Line;
+}
+
 vector<stClient> LoadClientsDataFromFile(string FileName)
 {
 	vector<stClient> vClients;
@@ -90,6 +176,37 @@ vector<stClient> LoadClientsDataFromFile(string FileName)
 	}
 
 	return vClients;
+}
+
+stColorSettings LoadColorSettingsFromFile(string FileName)
+{
+	stColorSettings ColorSettings;
+
+	fstream MyFile;
+	MyFile.open(FileName, ios::in);
+
+	if (MyFile.is_open())
+	{
+		string Line;
+		getline(MyFile, Line);
+
+		ColorSettings = ConvertLineToColorSettings(Line);
+	}
+
+	return ColorSettings;
+}
+
+void SaveColorSettingsToFile(string FileName)
+{
+	fstream MyFile;
+	MyFile.open(FileName, ios::out);
+
+	if (MyFile.is_open())
+	{
+		MyFile << ConvertColorSettingsToLine(CurrentClient.ColorSettings) << "\n";
+
+		MyFile.close();
+	}
 }
 
 void SaveClientsDataToFile(string FileName, vector<stClient>& vClients)
@@ -125,11 +242,11 @@ short ReadMainMenuOption()
 
 	do
 	{
-		Utils::ColorScreen(Utils::Gray);
-		cout << Utils::Tabs(3) << "Choose what do you want to do? [1 to 8]? ";
+		Utils::ColorScreen(CurrentClient.ColorSettings.MainMenuOptions);
+		cout << Utils::Tabs(3) << "Choose what do you want to do? [1 to 9]? ";
 		Utils::ColorScreen();
 		cin >> Choice;
-	} while (Choice < 1 || Choice > 8);
+	} while (Choice < 1 || Choice > 9);
 
 	return Choice;
 }
@@ -334,7 +451,7 @@ string ReadOldPinCode()
 
 	while (OldPinCode != CurrentClient.PinCode)
 	{
-		Utils::ColorScreen(Utils::Red);
+		Utils::ColorScreen(CurrentClient.ColorSettings.Error);
 		cout << "\nInvalid Pin Code!\n";
 		Utils::ColorScreen();
 		OldPinCode = Inputs::ReadText("\nEnter your Pin Code: ");
@@ -444,7 +561,7 @@ void LogAction(enMainMenuOption Action)
 {
 	fstream MyFile;
 
-	MyFile.open(CurrentClientHistroyFileName, ios::out | ios::app);
+	MyFile.open(CurrentClient.HistoryFileName, ios::out | ios::app);
 
 	if (MyFile.is_open())
 	{
@@ -456,7 +573,14 @@ void LogAction(enMainMenuOption Action)
 
 void InitializeHistoryFile()
 {
-	CurrentClientHistroyFileName = CurrentClient.AccountNumber + "_History.txt";
+	CurrentClient.HistoryFileName = CurrentClient.AccountNumber + "_History.txt";
+}
+
+void InitializeColorFile()
+{
+	CurrentClient.ColorsFileName = CurrentClient.AccountNumber + "_Colors.txt";
+	
+	CurrentClient.ColorSettings = LoadColorSettingsFromFile(CurrentClient.ColorsFileName);
 }
 
 void ShowClientHistoryScreen()
@@ -467,7 +591,7 @@ void ShowClientHistoryScreen()
 
 	fstream MyFile;
 
-	MyFile.open(CurrentClientHistroyFileName, ios::in);
+	MyFile.open(CurrentClient.HistoryFileName, ios::in);
 
 	if (MyFile.is_open())
 	{
@@ -480,6 +604,110 @@ void ShowClientHistoryScreen()
 
 		MyFile.close();
 	}
+}
+
+short ReadColorSettingsOption()
+{
+	short Choice = 0;
+
+	do
+	{
+		cout << "Choose what you want to change [0 - 4]? ";
+		cin >> Choice;
+	} while (Choice < 0 || Choice > 4);
+
+	return Choice;
+}
+
+short ReadColorChoice()
+{
+	short Choice = 0;
+
+	do
+	{
+		cout << "Choose Color [1 - 15]? ";
+		cin >> Choice;
+	} while (Choice < 1 || Choice > 15);
+
+	return Choice;
+}
+
+void ChangeSettingsOptionColor(enColorSettingsOption ColorSettingsOption, Utils::enColor Color)
+{
+	switch (ColorSettingsOption)
+	{
+	case enColorSettingsOption::eLoginHeader:
+		CurrentClient.ColorSettings.LoginHeader = Color;
+		break;
+
+	case enColorSettingsOption::eMainMenuHeader:
+		CurrentClient.ColorSettings.MainMenuHeader = Color;
+		break;
+
+	case enColorSettingsOption::eMainMenuOptions:
+		CurrentClient.ColorSettings.MainMenuOptions = Color;
+		break;
+
+	case enColorSettingsOption::eError:
+		CurrentClient.ColorSettings.Error = Color;
+		break;
+	}
+
+	cout << "\nColor Changed Succesfully!\n";
+
+	SaveColorSettingsToFile(CurrentClient.ColorsFileName);
+}
+
+void ResetColorSettingsToDefault()
+{
+	stColorSettings DefaultColorSettings;
+
+	CurrentClient.ColorSettings = DefaultColorSettings;
+
+	SaveColorSettingsToFile(CurrentClient.ColorsFileName);
+}
+
+void PerformColorSettingsOption(enColorSettingsOption ColorSettingsOption)
+{
+	if (ColorSettingsOption == enColorSettingsOption::eResetAllToDefault)
+	{
+		ResetColorSettingsToDefault();
+		cout << "\n All Colors Resetted To Defaults Succesfully!\n";
+		return;
+	}
+
+	system("cls");
+	cout << "--------------------\n";
+	cout << "   Color Choice\n";
+	cout << "--------------------\n\n";
+
+	cout << "-------------------------------\n";
+	cout << "  [1] Blue     [8] Gray\n";
+	cout << "  [2] Green    [9] LightBlue\n";
+	cout << "  [3] Aqua     [10] LightGreen\n";
+	cout << "  [4] Red      [11] LightAqua\n";
+	cout << "  [5] Purple   [12] LightRed\n";
+	cout << "  [6] Yellow   [13] LightPurple\n";
+	cout << "  [7] White    [14] LightYellow\n";
+	cout << "               [15] BrightWhite\n";
+	cout << "-------------------------------\n";
+
+	ChangeSettingsOptionColor(ColorSettingsOption, (Utils::enColor)ReadColorChoice());
+}
+
+void ShowColorSettingsScreen()
+{
+	cout << "----------------------------\n";
+	cout << "   Color Settings Screen\n";
+	cout << "----------------------------\n\n";
+	cout << "  Change Color Of:\n\n";
+	cout << "     [0] Reset All To Default\n";
+	cout << "     [1] Login Header\n";
+	cout << "     [2] Main Menu Header\n";
+	cout << "     [3] Main Menu Options\n";
+	cout << "     [4] Error\n";
+	cout << "----------------------------\n";
+	PerformColorSettingsOption((enColorSettingsOption)ReadColorSettingsOption());
 }
 
 void PerformMainMenuOption(enMainMenuOption MainMenuOption)
@@ -521,6 +749,10 @@ void PerformMainMenuOption(enMainMenuOption MainMenuOption)
 		ShowClientHistoryScreen();
 		GoBackToMainMenu();
 		break;
+	case enMainMenuOption::eColorSettings:
+		system("cls");
+		ShowColorSettingsScreen();
+		GoBackToMainMenu();
 	case enMainMenuOption::eLogout:
 		LogAction(enMainMenuOption::eLogout);
 		Login();
@@ -533,7 +765,7 @@ void ShowClientInfoHeader()
 	string Date = Time::FormatDate(Time::GetSystemDate());
 	string Time = Time::GetSystemTime();
 
-	Utils::ColorScreen(Utils::Yellow);
+	Utils::ColorScreen(CurrentClient.ColorSettings.MainMenuHeader);
 	cout << Utils::Tabs(3) << "   ------------------------------------\n";
 	cout << Utils::Tabs(3) << "          Name: " << CurrentClient.Name << "\n";
 	cout << Utils::Tabs(3) << "          " << Time << " - " << Date << "\n";
@@ -548,7 +780,7 @@ void ShowMainMenu()
 
 	ShowClientInfoHeader();
 
-	Utils::ColorScreen(Utils::Gray);
+	Utils::ColorScreen(CurrentClient.ColorSettings.MainMenuOptions);
 	cout << Utils::Tabs(3) << "==========================================\n";
 	cout << Utils::Tabs(3) << "           ATM Main Menu Screen\n";
 	cout << Utils::Tabs(3) << "==========================================\n";
@@ -560,9 +792,10 @@ void ShowMainMenu()
 	cout << Utils::Tabs(3) << "         [5] Change PinCode.\n";
 	cout << Utils::Tabs(3) << "         [6] View Client Details.\n";
 	cout << Utils::Tabs(3) << "         [7] Show History.\n";
+	cout << Utils::Tabs(3) << "         [8] Color Settings.\n";
 	Utils::ColorScreen(Utils::Red);
-	cout << Utils::Tabs(3) << "         [8] Logout.\n";
-	Utils::ColorScreen(Utils::Gray);
+	cout << Utils::Tabs(3) << "         [9] Logout.\n";
+	Utils::ColorScreen(CurrentClient.ColorSettings.MainMenuOptions);
 	cout << Utils::Tabs(3) << "==========================================\n";
 	Utils::ColorScreen();
 
@@ -599,7 +832,7 @@ void Login()
 	do
 	{
 		system("cls");
-		Utils::ColorScreen(Utils::Yellow);
+		Utils::ColorScreen(CurrentClient.ColorSettings.LoginHeader);
 		cout << "----------------------------\n";
 		cout << "       Login Screen\n";
 		cout << "----------------------------\n";
@@ -607,7 +840,7 @@ void Login()
 
 		if (LoginFailed)
 		{
-			Utils::ColorScreen(Utils::Red);
+			Utils::ColorScreen(CurrentClient.ColorSettings.Error);
 			cout << "Invalid Account Number/Pin Code\n";
 			Utils::ColorScreen();
 		}
@@ -620,12 +853,14 @@ void Login()
 	} while (LoginFailed);
 
 	InitializeHistoryFile();
+	InitializeColorFile();
 	ShowMainMenu();
 }
 
 int main()
 {
 	Login();
+	
 
 	return 0;
 }
